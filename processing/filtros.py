@@ -1,11 +1,19 @@
 from datetime import datetime
 
+FORMATOS_FECHA = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d")
+MODALIDADES_MINUTO = ("minuto", "por minuto")
+
 
 # =============================================================================
-# UTILIDADES INTERNAS DE LECTURA INMUTABLE
+# LECTURA DE REGISTROS (sin efectos secundarios)
 # =============================================================================
 
-def _obtener_valor(registro, *claves, default=None):
+def obtener_valor(registro, *claves, default=None):
+    """Devuelve el primer valor no nulo encontrado entre las ``claves``.
+
+    Cada clave puede ser un atributo simple (``"monto"``) o una ruta con puntos
+    (``"estadia.vehiculo.patente"``). Funciona con objetos y con diccionarios.
+    """
     for clave in claves:
         actual = registro
         encontrado = True
@@ -22,13 +30,12 @@ def _obtener_valor(registro, *claves, default=None):
     return default
 
 
-def _normalizar_fecha(valor):
-    if valor is None:
-        return None
+def normalizar_fecha(valor):
+    """Convierte ``valor`` en ``datetime`` (acepta datetime o texto); si no puede, devuelve None."""
     if isinstance(valor, datetime):
         return valor
     if isinstance(valor, str):
-        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        for fmt in FORMATOS_FECHA:
             try:
                 return datetime.strptime(valor.strip(), fmt)
             except ValueError:
@@ -36,85 +43,101 @@ def _normalizar_fecha(valor):
     return None
 
 
+def modalidad_de(registro):
+    """Nombre de la modalidad en minúsculas ('minuto', 'diaria', 'mensual')."""
+    return str(obtener_valor(registro, "modalidad", "tipo_modalidad", default="")).strip().lower()
+
+
+def patente_de(registro):
+    """Patente asociada a un vehículo, estadía, suscripción o pago."""
+    return str(
+        obtener_valor(
+            registro,
+            "patente",
+            "vehiculo.patente",
+            "estadia.patente",
+            "estadia.vehiculo.patente",
+            "suscripcion.patente",
+            "suscripcion.vehiculo.patente",
+            default="",
+        )
+    ).upper()
+
+
+def es_pago_de_suscripcion(pago):
+    """True si el pago se originó al contratar una suscripción mensual."""
+    return obtener_valor(pago, "suscripcion_id", "suscripcion") is not None
+
+
 # =============================================================================
-# FUNCIONES PURAS DE FILTRADO (FILTER + LAMBDA)
+# FILTROS (filter + lambda)
 # =============================================================================
 
+def _cumple_filtros(registro, fecha, patente, modalidad, fecha_inicio, fecha_fin):
+    """Regla común de búsqueda por patente, modalidad y rango de fechas."""
+    if patente and patente not in patente_de(registro):
+        return False
+    if modalidad and modalidad != "todas" and modalidad_de(registro) not in _sinonimos(modalidad):
+        return False
+    if fecha_inicio and (fecha is None or fecha < fecha_inicio):
+        return False
+    if fecha_fin and (fecha is None or fecha > fecha_fin):
+        return False
+    return True
+
+
+def _sinonimos(modalidad):
+    return MODALIDADES_MINUTO if modalidad in MODALIDADES_MINUTO else (modalidad,)
+
+
 def filtrar_suscripciones_vigentes(suscripciones, fecha_referencia):
+    """Suscripciones vigentes en ``fecha_referencia``: inicio <= referencia < término."""
     if not isinstance(fecha_referencia, datetime):
         raise ValueError("fecha_referencia debe ser una instancia de datetime.")
 
-    def _esta_vigente(suscripcion):
-        inicio = _normalizar_fecha(_obtener_valor(suscripcion, "fecha_inicio"))
-        termino = _normalizar_fecha(_obtener_valor(suscripcion, "fecha_termino"))
-        if inicio is None or termino is None:
-            return False
-        return inicio <= fecha_referencia < termino
-
-    return list(filter(lambda s: _esta_vigente(s), suscripciones))
+    return list(filter(lambda s: esta_vigente(s, fecha_referencia), suscripciones))
 
 
-def filtrar_historial_estadias(
-    estadias,
-    patente="",
-    modalidad="Todas",
-    fecha_inicio=None,
-    fecha_fin=None,
-):
+def esta_vigente(suscripcion, fecha_referencia):
+    """Regla de vigencia de la pauta: desde el inicio (inclusive) hasta el término (exclusive)."""
+    inicio = normalizar_fecha(obtener_valor(suscripcion, "fecha_inicio"))
+    termino = normalizar_fecha(obtener_valor(suscripcion, "fecha_termino"))
+    return inicio is not None and termino is not None and inicio <= fecha_referencia < termino
+
+
+def filtrar_historial_estadias(estadias, patente="", modalidad="Todas", fecha_inicio=None, fecha_fin=None):
+    """Estadías que cumplen los filtros; el rango de fechas se aplica sobre la fecha de ingreso."""
     patente_norm = patente.strip().upper()
     modalidad_norm = modalidad.strip().lower()
-
-    def _cumple_criterios(estadia):
-        pat_reg = str(_obtener_valor(estadia, "patente", "vehiculo.patente", default="")).upper()
-        mod_reg = str(_obtener_valor(estadia, "modalidad", "tipo_modalidad", default="")).lower()
-        ingreso = _normalizar_fecha(_obtener_valor(estadia, "fecha_ingreso"))
-
-        if patente_norm and patente_norm not in pat_reg:
-            return False
-        if modalidad_norm and modalidad_norm != "todas" and mod_reg != modalidad_norm:
-            return False
-        if fecha_inicio and (ingreso is None or ingreso < fecha_inicio):
-            return False
-        if fecha_fin and (ingreso is None or ingreso > fecha_fin):
-            return False
-        return True
-
-    return list(filter(lambda e: _cumple_criterios(e), estadias))
+    return list(
+        filter(
+            lambda e: _cumple_filtros(
+                e,
+                normalizar_fecha(obtener_valor(e, "fecha_ingreso")),
+                patente_norm,
+                modalidad_norm,
+                fecha_inicio,
+                fecha_fin,
+            ),
+            estadias,
+        )
+    )
 
 
-def filtrar_pagos_por_periodo(
-    pagos,
-    patente="",
-    modalidad="Todas",
-    fecha_inicio=None,
-    fecha_fin=None,
-):
+def filtrar_pagos_por_periodo(pagos, patente="", modalidad="Todas", fecha_inicio=None, fecha_fin=None):
+    """Pagos que cumplen los filtros; el rango se aplica sobre la fecha de registro del pago."""
     patente_norm = patente.strip().upper()
     modalidad_norm = modalidad.strip().lower()
-
-    def _cumple_pago(pago):
-        pat_reg = str(
-            _obtener_valor(
-                pago,
-                "patente",
-                "estadia.patente",
-                "estadia.vehiculo.patente",
-                "suscripcion.patente",
-                "suscripcion.vehiculo.patente",
-                default="",
-            )
-        ).upper()
-        mod_reg = str(_obtener_valor(pago, "modalidad", "tipo_modalidad", default="")).lower()
-        fecha_pago = _normalizar_fecha(_obtener_valor(pago, "fecha_pago", "fecha_registro"))
-
-        if patente_norm and patente_norm not in pat_reg:
-            return False
-        if modalidad_norm and modalidad_norm != "todas" and mod_reg != modalidad_norm:
-            return False
-        if fecha_inicio and (fecha_pago is None or fecha_pago < fecha_inicio):
-            return False
-        if fecha_fin and (fecha_pago is None or fecha_pago > fecha_fin):
-            return False
-        return True
-
-    return list(filter(lambda p: _cumple_pago(p), pagos))
+    return list(
+        filter(
+            lambda p: _cumple_filtros(
+                p,
+                normalizar_fecha(obtener_valor(p, "fecha_pago", "fecha_registro")),
+                patente_norm,
+                modalidad_norm,
+                fecha_inicio,
+                fecha_fin,
+            ),
+            pagos,
+        )
+    )
