@@ -1,19 +1,19 @@
-from datetime import datetime, time
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
+
 from processing.reportes import (
     calcular_resumen_recaudacion,
+    formatear_clp,
     generar_filas_desglose_recaudacion,
-    _formatear_clp,
 )
+from ui.entradas import parsear_rango_fechas
+from ui.mensajes import mostrar_error
 
-
-# =============================================================================
-# PESTAÑA DE REPORTES DE RECAUDACIÓN
-# =============================================================================
 
 class TabReportes(ttk.Frame):
-    def __init__(self, parent, estacionamiento_service=None):
+    """Recaudación total y por modalidad, filtrada por la fecha de registro del pago."""
+
+    def __init__(self, parent, estacionamiento_service):
         super().__init__(parent, padding=12)
         self.estacionamiento_service = estacionamiento_service
         self._construir_widgets()
@@ -91,42 +91,20 @@ class TabReportes(ttk.Frame):
         self.generar_reporte()
 
     def generar_reporte(self):
-        for item in self.tree_reporte.get_children():
-            self.tree_reporte.delete(item)
-
-        if self.estacionamiento_service is None:
-            return
+        self.tree_reporte.delete(*self.tree_reporte.get_children())
 
         try:
-            desde_str = self.ent_desde.get().strip()
-            hasta_str = self.ent_hasta.get().strip()
-
-            fecha_inicio = (
-                datetime.combine(datetime.strptime(desde_str, "%Y-%m-%d").date(), time.min)
-                if desde_str
-                else None
-            )
-            fecha_fin = (
-                datetime.combine(datetime.strptime(hasta_str, "%Y-%m-%d").date(), time.max)
-                if hasta_str
-                else None
-            )
-
+            fecha_inicio, fecha_fin = parsear_rango_fechas(self.ent_desde.get(), self.ent_hasta.get())
             pagos = self.estacionamiento_service.listar_pagos()
-            resumen = calcular_resumen_recaudacion(
-                pagos,
-                fecha_inicio=fecha_inicio,
-                fecha_fin=fecha_fin,
-            )
-
-            self.var_total.set(_formatear_clp(resumen["total"]))
-            self.var_minuto.set(_formatear_clp(resumen["minuto"]))
-            self.var_diaria.set(_formatear_clp(resumen["diaria"]))
-            self.var_mensual.set(_formatear_clp(resumen["mensual"]))
-
-            for fila in generar_filas_desglose_recaudacion(resumen):
-                self.tree_reporte.insert("", tk.END, values=fila)
-        except ValueError:
-            messagebox.showerror("Fecha inválida", "Ingrese las fechas en formato YYYY-MM-DD.")
         except Exception as exc:
-            messagebox.showerror("Error en reporte", str(exc))
+            mostrar_error("Error al generar reporte", exc)
+            return
+
+        resumen = calcular_resumen_recaudacion(pagos, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin)
+        self.var_total.set(formatear_clp(resumen["total"]))
+        self.var_minuto.set(formatear_clp(resumen["minuto"]))
+        self.var_diaria.set(formatear_clp(resumen["diaria"]))
+        self.var_mensual.set(formatear_clp(resumen["mensual"]))
+
+        for fila in generar_filas_desglose_recaudacion(resumen):
+            self.tree_reporte.insert("", tk.END, values=fila)

@@ -1,27 +1,29 @@
 from datetime import datetime
 import tkinter as tk
-from tkinter import ttk, messagebox
-from processing.filtros import filtrar_suscripciones_vigentes, _obtener_valor
-from processing.reportes import _formatear_fecha_str, _formatear_clp
+from tkinter import ttk
 
+from processing.filtros import filtrar_suscripciones_vigentes
+from processing.reportes import (
+    formatear_clp,
+    formatear_fecha,
+    formatear_filas_suscripciones,
+    formatear_filas_vehiculos,
+)
+from ui.entradas import campo_obligatorio, parsear_fecha_hora, texto_ahora
+from ui.mensajes import mostrar_error, mostrar_info
 
-# =============================================================================
-# PESTAÑA DE VEHÍCULOS Y SUSCRIPCIONES MENSUALES
-# =============================================================================
 
 class TabVehiculos(ttk.Frame):
-    def __init__(
-        self,
-        parent,
-        vehiculo_service=None,
-        suscripcion_service=None,
-        on_cambio_estado=None,
-    ):
+    """Registro y consulta de vehículos, y contratación de suscripciones mensuales."""
+
+    def __init__(self, parent, vehiculo_service, suscripcion_service, on_cambio_estado):
         super().__init__(parent, padding=12)
         self.vehiculo_service = vehiculo_service
         self.suscripcion_service = suscripcion_service
         self.on_cambio_estado = on_cambio_estado
         self._construir_widgets()
+
+    # ------------------------------------------------------------------ widgets
 
     def _construir_widgets(self):
         top_container = ttk.Frame(self)
@@ -29,119 +31,100 @@ class TabVehiculos(ttk.Frame):
         top_container.columnconfigure(0, weight=1)
         top_container.columnconfigure(1, weight=1)
 
-        # --- Registro y Consulta de Vehículo ---
-        frame_vehiculo = ttk.LabelFrame(top_container, text="Registrar / Consultar Vehículo", padding=12)
-        frame_vehiculo.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        frame_vehiculo.columnconfigure(1, weight=1)
+        self._construir_formulario_vehiculo(top_container)
+        self._construir_formulario_suscripcion(top_container)
+        self._construir_tablas()
 
-        ttk.Label(frame_vehiculo, text="Patente:").grid(row=0, column=0, sticky=tk.W, pady=4)
-        self.ent_patente = ttk.Entry(frame_vehiculo)
+    def _construir_formulario_vehiculo(self, contenedor):
+        frame = ttk.LabelFrame(contenedor, text="Registrar / Consultar Vehículo", padding=12)
+        frame.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        frame.columnconfigure(1, weight=1)
+
+        ttk.Label(frame, text="Patente:").grid(row=0, column=0, sticky=tk.W, pady=4)
+        self.ent_patente = ttk.Entry(frame)
         self.ent_patente.grid(row=0, column=1, sticky="ew", padx=(8, 4), pady=4)
-        ttk.Button(
-            frame_vehiculo,
-            text="Buscar",
-            width=8,
-            command=self._consultar_vehiculo,
-        ).grid(row=0, column=2, pady=4)
+        ttk.Button(frame, text="Buscar", width=8, command=self._consultar_vehiculo).grid(row=0, column=2, pady=4)
 
-        ttk.Label(frame_vehiculo, text="Responsable:").grid(row=1, column=0, sticky=tk.W, pady=4)
-        self.ent_responsable = ttk.Entry(frame_vehiculo)
+        ttk.Label(frame, text="Responsable:").grid(row=1, column=0, sticky=tk.W, pady=4)
+        self.ent_responsable = ttk.Entry(frame)
         self.ent_responsable.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
-        ttk.Label(frame_vehiculo, text="Contacto (Tel/Email):").grid(row=2, column=0, sticky=tk.W, pady=4)
-        self.ent_contacto = ttk.Entry(frame_vehiculo)
+        ttk.Label(frame, text="Contacto (Tel/Email):").grid(row=2, column=0, sticky=tk.W, pady=4)
+        self.ent_contacto = ttk.Entry(frame)
         self.ent_contacto.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
-        ttk.Button(
-            frame_vehiculo,
-            text="Guardar Vehículo",
-            style="Accent.TButton",
-            command=self._registrar_vehiculo,
-        ).grid(row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0))
-
-        # --- Contratación de Suscripción Mensual ---
-        frame_suscripcion = ttk.LabelFrame(
-            top_container,
-            text="Contratar Suscripción Mensual (30 días)",
-            padding=12,
+        ttk.Button(frame, text="Guardar Vehículo", style="Accent.TButton", command=self._registrar_vehiculo).grid(
+            row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0)
         )
-        frame_suscripcion.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
-        frame_suscripcion.columnconfigure(1, weight=1)
 
-        ttk.Label(frame_suscripcion, text="Patente Vehículo:").grid(row=0, column=0, sticky=tk.W, pady=4)
-        self.ent_patente_sus = ttk.Entry(frame_suscripcion)
+    def _construir_formulario_suscripcion(self, contenedor):
+        frame = ttk.LabelFrame(contenedor, text="Contratar Suscripción Mensual (30 días)", padding=12)
+        frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        frame.columnconfigure(1, weight=1)
+
+        ttk.Label(frame, text="Patente Vehículo:").grid(row=0, column=0, sticky=tk.W, pady=4)
+        self.ent_patente_sus = ttk.Entry(frame)
         self.ent_patente_sus.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
-        ttk.Label(frame_suscripcion, text="Fecha/Hora Inicio:").grid(row=1, column=0, sticky=tk.W, pady=4)
-        self.ent_inicio_sus = ttk.Entry(frame_suscripcion)
+        ttk.Label(frame, text="Fecha/Hora Inicio:").grid(row=1, column=0, sticky=tk.W, pady=4)
+        self.ent_inicio_sus = ttk.Entry(frame)
         self.ent_inicio_sus.grid(row=1, column=1, sticky="ew", padx=(8, 4), pady=4)
-        ttk.Button(
-            frame_suscripcion,
-            text="Ahora",
-            width=7,
-            command=self._fijar_ahora_suscripcion,
-        ).grid(row=1, column=2, pady=4)
+        ttk.Button(frame, text="Ahora", width=7, command=self._fijar_ahora_suscripcion).grid(row=1, column=2, pady=4)
 
         ttk.Label(
-            frame_suscripcion,
+            frame,
             text="* Vigencia: 30 días consecutivos desde inicio (inclusive) hasta término (exclusive).",
             style="Subheader.TLabel",
         ).grid(row=2, column=0, columnspan=3, sticky=tk.W, pady=(4, 10))
 
         ttk.Button(
-            frame_suscripcion,
+            frame,
             text="Contratar Suscripción y Registrar Pago",
             style="Accent.TButton",
             command=self._contratar_suscripcion,
         ).grid(row=3, column=0, columnspan=3, sticky="ew")
-
         self._fijar_ahora_suscripcion()
 
-        # --- Tablas Inferiores (Vehículos y Suscripciones Vigentes) ---
-        bottom_container = ttk.Frame(self)
-        bottom_container.pack(fill=tk.BOTH, expand=True)
-        bottom_container.columnconfigure(0, weight=1)
-        bottom_container.columnconfigure(1, weight=1)
-        bottom_container.rowconfigure(0, weight=1)
+    def _construir_tablas(self):
+        contenedor = ttk.Frame(self)
+        contenedor.pack(fill=tk.BOTH, expand=True)
+        contenedor.columnconfigure(0, weight=1)
+        contenedor.columnconfigure(1, weight=1)
+        contenedor.rowconfigure(0, weight=1)
 
-        frame_lista_veh = ttk.LabelFrame(bottom_container, text="Vehículos Registrados", padding=8)
-        frame_lista_veh.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-
-        self.tree_vehiculos = ttk.Treeview(
-            frame_lista_veh,
-            columns=("patente", "responsable", "contacto"),
-            show="headings",
+        self.tree_vehiculos = self._crear_tabla(
+            contenedor,
+            "Vehículos Registrados",
+            {"patente": ("Patente", 100, tk.CENTER), "responsable": ("Responsable", 160, tk.W),
+             "contacto": ("Contacto", 150, tk.W)},
+            columna=0,
         )
-        self.tree_vehiculos.heading("patente", text="Patente")
-        self.tree_vehiculos.heading("responsable", text="Responsable")
-        self.tree_vehiculos.heading("contacto", text="Contacto")
-        self.tree_vehiculos.column("patente", width=100, anchor=tk.CENTER)
-        self.tree_vehiculos.column("responsable", width=160)
-        self.tree_vehiculos.column("contacto", width=150)
-        self.tree_vehiculos.pack(fill=tk.BOTH, expand=True)
         self.tree_vehiculos.bind("<<TreeviewSelect>>", self._seleccionar_vehiculo)
 
-        frame_lista_sus = ttk.LabelFrame(bottom_container, text="Suscripciones Vigentes (Hoy)", padding=8)
-        frame_lista_sus.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
-
-        self.tree_suscripciones = ttk.Treeview(
-            frame_lista_sus,
-            columns=("patente", "inicio", "termino", "monto"),
-            show="headings",
+        self.tree_suscripciones = self._crear_tabla(
+            contenedor,
+            "Suscripciones Vigentes (Hoy)",
+            {"patente": ("Patente", 95, tk.CENTER), "inicio": ("Inicio", 125, tk.CENTER),
+             "termino": ("Término", 125, tk.CENTER), "monto": ("Monto", 95, tk.E)},
+            columna=1,
         )
-        self.tree_suscripciones.heading("patente", text="Patente")
-        self.tree_suscripciones.heading("inicio", text="Inicio")
-        self.tree_suscripciones.heading("termino", text="Término")
-        self.tree_suscripciones.heading("monto", text="Monto")
-        self.tree_suscripciones.column("patente", width=95, anchor=tk.CENTER)
-        self.tree_suscripciones.column("inicio", width=125, anchor=tk.CENTER)
-        self.tree_suscripciones.column("termino", width=125, anchor=tk.CENTER)
-        self.tree_suscripciones.column("monto", width=95, anchor=tk.E)
-        self.tree_suscripciones.pack(fill=tk.BOTH, expand=True)
+
+    @staticmethod
+    def _crear_tabla(contenedor, titulo, columnas, columna):
+        frame = ttk.LabelFrame(contenedor, text=titulo, padding=8)
+        frame.grid(row=0, column=columna, sticky="nsew", padx=(0, 6) if columna == 0 else (6, 0))
+        tree = ttk.Treeview(frame, columns=tuple(columnas), show="headings")
+        for col, (texto, ancho, alineacion) in columnas.items():
+            tree.heading(col, text=texto)
+            tree.column(col, width=ancho, anchor=alineacion)
+        tree.pack(fill=tk.BOTH, expand=True)
+        return tree
+
+    # ---------------------------------------------------------------- acciones
 
     def _fijar_ahora_suscripcion(self):
         self.ent_inicio_sus.delete(0, tk.END)
-        self.ent_inicio_sus.insert(0, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        self.ent_inicio_sus.insert(0, texto_ahora())
 
     def _seleccionar_vehiculo(self, _event):
         seleccion = self.tree_vehiculos.selection()
@@ -153,115 +136,68 @@ class TabVehiculos(ttk.Frame):
             self.ent_patente_sus.insert(0, valores[0])
 
     def _registrar_vehiculo(self):
-        if self.vehiculo_service is None:
-            messagebox.showwarning("Servicio no conectado", "El servicio de vehículos aún no está inicializado.")
-            return
         try:
-            patente = self.ent_patente.get().strip().upper()
-            responsable = self.ent_responsable.get().strip()
-            contacto = self.ent_contacto.get().strip()
-
-            self.vehiculo_service.registrar_vehiculo(
+            patente = campo_obligatorio(self.ent_patente.get(), "Patente").upper()
+            vehiculo = self.vehiculo_service.registrar_vehiculo(
                 patente=patente,
-                responsable=responsable,
-                contacto=contacto,
+                responsable=campo_obligatorio(self.ent_responsable.get(), "Responsable"),
+                contacto=campo_obligatorio(self.ent_contacto.get(), "Contacto"),
             )
-            self.ent_patente.delete(0, tk.END)
-            self.ent_responsable.delete(0, tk.END)
-            self.ent_contacto.delete(0, tk.END)
-            messagebox.showinfo("Vehículo Registrado", f"Vehículo {patente} guardado correctamente.")
-            if self.on_cambio_estado:
-                self.on_cambio_estado()
         except Exception as exc:
-            messagebox.showerror("Error al registrar vehículo", str(exc))
+            mostrar_error("Error al registrar vehículo", exc)
+            return
+
+        for entry in (self.ent_patente, self.ent_responsable, self.ent_contacto):
+            entry.delete(0, tk.END)
+        mostrar_info("Vehículo registrado", f"Vehículo {vehiculo.patente} guardado correctamente.")
+        self.on_cambio_estado()
 
     def _consultar_vehiculo(self):
-        if self.vehiculo_service is None:
-            return
         try:
-            patente = self.ent_patente.get().strip().upper()
+            patente = campo_obligatorio(self.ent_patente.get(), "Patente")
             vehiculo = self.vehiculo_service.buscar_por_patente(patente)
-            if not vehiculo:
-                messagebox.showinfo("Sin resultados", f"No existe un vehículo registrado con patente {patente}.")
-                return
-            resp = _obtener_valor(vehiculo, "responsable", default="-")
-            cont = _obtener_valor(vehiculo, "contacto", default="-")
-            self.ent_responsable.delete(0, tk.END)
-            self.ent_responsable.insert(0, str(resp))
-            self.ent_contacto.delete(0, tk.END)
-            self.ent_contacto.insert(0, str(cont))
         except Exception as exc:
-            messagebox.showerror("Error de búsqueda", str(exc))
+            mostrar_error("Error de búsqueda", exc)
+            return
+
+        if vehiculo is None:
+            mostrar_info("Sin resultados", f"No existe un vehículo registrado con patente {patente.upper()}.")
+            return
+        self.ent_responsable.delete(0, tk.END)
+        self.ent_responsable.insert(0, vehiculo.responsable)
+        self.ent_contacto.delete(0, tk.END)
+        self.ent_contacto.insert(0, vehiculo.contacto)
 
     def _contratar_suscripcion(self):
-        if self.suscripcion_service is None:
-            messagebox.showwarning("Servicio no conectado", "El servicio de suscripciones aún no está inicializado.")
-            return
         try:
-            patente = self.ent_patente_sus.get().strip().upper()
-            texto_fecha = self.ent_inicio_sus.get().strip()
-            fecha_inicio = None
-            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
-                try:
-                    fecha_inicio = datetime.strptime(texto_fecha, fmt)
-                    break
-                except ValueError:
-                    continue
-            if fecha_inicio is None:
-                raise ValueError("Formato de fecha inválido. Use YYYY-MM-DD HH:MM o YYYY-MM-DD HH:MM:SS.")
-
-            suscripcion = self.suscripcion_service.contratar_suscripcion(
-                patente=patente,
-                fecha_inicio=fecha_inicio,
-            )
-            termino = _formatear_fecha_str(_obtener_valor(suscripcion, "fecha_termino"))
-            monto = _formatear_clp(_obtener_valor(suscripcion, "monto", default=0))
-            self.ent_patente_sus.delete(0, tk.END)
-            self._fijar_ahora_suscripcion()
-            messagebox.showinfo(
-                "Suscripción Contratada",
-                f"Suscripción mensual activa para {patente}.\nVigente hasta: {termino}\nPago registrado: {monto}",
-            )
-            if self.on_cambio_estado:
-                self.on_cambio_estado()
+            patente = campo_obligatorio(self.ent_patente_sus.get(), "Patente Vehículo").upper()
+            fecha_inicio = parsear_fecha_hora(self.ent_inicio_sus.get(), "Fecha/Hora Inicio")
+            suscripcion = self.suscripcion_service.contratar_suscripcion(patente=patente, fecha_inicio=fecha_inicio)
         except Exception as exc:
-            messagebox.showerror("Error en suscripción", str(exc))
+            mostrar_error("Error en suscripción", exc)
+            return
+
+        self.ent_patente_sus.delete(0, tk.END)
+        self._fijar_ahora_suscripcion()
+        mostrar_info(
+            "Suscripción contratada",
+            f"Suscripción mensual registrada para {patente}.\n"
+            f"Vigente hasta: {formatear_fecha(suscripcion.fecha_termino)}\n"
+            f"Pago registrado: {formatear_clp(suscripcion.monto)}",
+        )
+        self.on_cambio_estado()
 
     def cargar_datos(self):
-        for item in self.tree_vehiculos.get_children():
-            self.tree_vehiculos.delete(item)
-        for item in self.tree_suscripciones.get_children():
-            self.tree_suscripciones.delete(item)
+        self.tree_vehiculos.delete(*self.tree_vehiculos.get_children())
+        self.tree_suscripciones.delete(*self.tree_suscripciones.get_children())
+        try:
+            vehiculos = self.vehiculo_service.listar_vehiculos()
+            vigentes = filtrar_suscripciones_vigentes(self.suscripcion_service.listar_suscripciones(), datetime.now())
+        except Exception as exc:
+            mostrar_error("Error al cargar vehículos y suscripciones", exc)
+            return
 
-        if self.vehiculo_service is not None:
-            try:
-                for v in self.vehiculo_service.listar_vehiculos():
-                    self.tree_vehiculos.insert(
-                        "",
-                        tk.END,
-                        values=(
-                            str(_obtener_valor(v, "patente", default="-")).upper(),
-                            _obtener_valor(v, "responsable", default="-"),
-                            _obtener_valor(v, "contacto", default="-"),
-                        ),
-                    )
-            except Exception as exc:
-                messagebox.showerror("Error", f"No se pudieron cargar vehículos: {exc}")
-
-        if self.suscripcion_service is not None:
-            try:
-                todas = self.suscripcion_service.listar_suscripciones()
-                vigentes = filtrar_suscripciones_vigentes(todas, datetime.now())
-                for s in vigentes:
-                    self.tree_suscripciones.insert(
-                        "",
-                        tk.END,
-                        values=(
-                            str(_obtener_valor(s, "patente", "vehiculo.patente", default="-")).upper(),
-                            _formatear_fecha_str(_obtener_valor(s, "fecha_inicio")),
-                            _formatear_fecha_str(_obtener_valor(s, "fecha_termino")),
-                            _formatear_clp(_obtener_valor(s, "monto", default=0)),
-                        ),
-                    )
-            except Exception as exc:
-                messagebox.showerror("Error", f"No se pudieron cargar suscripciones: {exc}")
+        for fila in formatear_filas_vehiculos(vehiculos):
+            self.tree_vehiculos.insert("", tk.END, values=fila)
+        for fila in formatear_filas_suscripciones(vigentes):
+            self.tree_suscripciones.insert("", tk.END, values=fila)

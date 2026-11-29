@@ -1,3 +1,4 @@
+from datetime import datetime
 import tkinter as tk
 from tkinter import ttk
 from ui.tab_operaciones import TabOperaciones
@@ -6,17 +7,10 @@ from ui.tab_historial import TabHistorial
 from ui.tab_reportes import TabReportes
 
 
-# =============================================================================
-# APLICACIÓN PRINCIPAL TKINTER
-# =============================================================================
-
 class EstacionamientoApp(tk.Tk):
-    def __init__(
-        self,
-        vehiculo_service=None,
-        estacionamiento_service=None,
-        suscripcion_service=None,
-    ):
+    """Ventana principal: organiza las cuatro pestañas y las refresca tras cada operación."""
+
+    def __init__(self, vehiculo_service, estacionamiento_service, suscripcion_service):
         super().__init__()
         self.vehiculo_service = vehiculo_service
         self.estacionamiento_service = estacionamiento_service
@@ -104,11 +98,10 @@ class EstacionamientoApp(tk.Tk):
 
         self.refrescar_vistas()
 
-    def actualizar_estado(self, mensaje):
-        self.status_var.set(mensaje)
-
     def refrescar_vistas(self):
+        """Recarga todas las tablas para que reflejen la última operación."""
         self.tab_operaciones.cargar_vehiculos_activos()
         self.tab_vehiculos.cargar_datos()
         self.tab_historial.aplicar_filtros()
         self.tab_reportes.generar_reporte()
+        self.status_var.set(f"Datos actualizados a las {datetime.now():%H:%M:%S}.")

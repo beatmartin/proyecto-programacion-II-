@@ -1,16 +1,16 @@
-from datetime import datetime, time
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
+
 from processing.filtros import filtrar_historial_estadias, filtrar_pagos_por_periodo
 from processing.reportes import formatear_filas_estadias, formatear_filas_pagos
+from ui.entradas import parsear_rango_fechas
+from ui.mensajes import mostrar_error
 
-
-# =============================================================================
-# PESTAÑA DE HISTORIAL DE ESTADÍAS Y PAGOS
-# =============================================================================
 
 class TabHistorial(ttk.Frame):
-    def __init__(self, parent, estacionamiento_service=None):
+    """Historial de estadías y pagos con búsqueda por patente, modalidad y fechas."""
+
+    def __init__(self, parent, estacionamiento_service):
         super().__init__(parent, padding=12)
         self.estacionamiento_service = estacionamiento_service
         self._construir_widgets()
@@ -27,7 +27,7 @@ class TabHistorial(ttk.Frame):
         ttk.Label(frame_filtros, text="Modalidad:").grid(row=0, column=2, padx=(0, 4), pady=4)
         self.cmb_modalidad = ttk.Combobox(
             frame_filtros,
-            values=["Todas", "Minuto", "Diaria", "Mensual"],
+            values=["Todas", "Por minuto", "Diaria", "Mensual"],
             state="readonly",
             width=12,
         )
@@ -104,24 +104,6 @@ class TabHistorial(ttk.Frame):
         self.tree_pagos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll_pag.pack(side=tk.RIGHT, fill=tk.Y)
 
-    def _parsear_rango_fechas(self):
-        desde_str = self.ent_desde.get().strip()
-        hasta_str = self.ent_hasta.get().strip()
-        fecha_inicio = None
-        fecha_fin = None
-
-        if desde_str:
-            fecha_inicio = datetime.combine(
-                datetime.strptime(desde_str, "%Y-%m-%d").date(),
-                time.min,
-            )
-        if hasta_str:
-            fecha_fin = datetime.combine(
-                datetime.strptime(hasta_str, "%Y-%m-%d").date(),
-                time.max,
-            )
-        return fecha_inicio, fecha_fin
-
     def _limpiar_filtros(self):
         self.ent_patente.delete(0, tk.END)
         self.cmb_modalidad.current(0)
@@ -130,41 +112,24 @@ class TabHistorial(ttk.Frame):
         self.aplicar_filtros()
 
     def aplicar_filtros(self):
-        for item in self.tree_estadias.get_children():
-            self.tree_estadias.delete(item)
-        for item in self.tree_pagos.get_children():
-            self.tree_pagos.delete(item)
-
-        if self.estacionamiento_service is None:
-            return
+        self.tree_estadias.delete(*self.tree_estadias.get_children())
+        self.tree_pagos.delete(*self.tree_pagos.get_children())
 
         try:
-            fecha_inicio, fecha_fin = self._parsear_rango_fechas()
-            patente = self.ent_patente.get()
-            modalidad = self.cmb_modalidad.get()
-
+            fecha_inicio, fecha_fin = parsear_rango_fechas(self.ent_desde.get(), self.ent_hasta.get())
             estadias = self.estacionamiento_service.listar_historial_estadias()
-            estadias_filtradas = filtrar_historial_estadias(
-                estadias,
-                patente=patente,
-                modalidad=modalidad,
-                fecha_inicio=fecha_inicio,
-                fecha_fin=fecha_fin,
-            )
-            for fila in formatear_filas_estadias(estadias_filtradas):
-                self.tree_estadias.insert("", tk.END, values=fila)
-
             pagos = self.estacionamiento_service.listar_pagos()
-            pagos_filtrados = filtrar_pagos_por_periodo(
-                pagos,
-                patente=patente,
-                modalidad=modalidad,
-                fecha_inicio=fecha_inicio,
-                fecha_fin=fecha_fin,
-            )
-            for fila in formatear_filas_pagos(pagos_filtrados):
-                self.tree_pagos.insert("", tk.END, values=fila)
-        except ValueError:
-            messagebox.showerror("Fecha inválida", "Las fechas de filtro deben tener formato YYYY-MM-DD.")
         except Exception as exc:
-            messagebox.showerror("Error al consultar historial", str(exc))
+            mostrar_error("Error al consultar historial", exc)
+            return
+
+        criterios = {
+            "patente": self.ent_patente.get(),
+            "modalidad": self.cmb_modalidad.get(),
+            "fecha_inicio": fecha_inicio,
+            "fecha_fin": fecha_fin,
+        }
+        for fila in formatear_filas_estadias(filtrar_historial_estadias(estadias, **criterios)):
+            self.tree_estadias.insert("", tk.END, values=fila)
+        for fila in formatear_filas_pagos(filtrar_pagos_por_periodo(pagos, **criterios)):
+            self.tree_pagos.insert("", tk.END, values=fila)
