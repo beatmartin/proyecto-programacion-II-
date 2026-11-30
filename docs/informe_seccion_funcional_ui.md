@@ -47,6 +47,8 @@ La ventana principal (`ui/app.py`) organiza la aplicación en cuatro pestañas:
 
 Después de cada operación exitosa, la aplicación recarga todas las tablas (`refrescar_vistas`) y la barra inferior muestra la hora de la última actualización. Al seleccionar un vehículo en una tabla se completa su patente en el formulario correspondiente.
 
+La interfaz se adapta al tamaño de la ventana (`ui/responsivo.py`): cuando falta ancho, los formularios, filtros y tarjetas se reacomodan en menos columnas y las pestañas usan nombres cortos. Cada pestaña permite desplazarse en vertical (y en horizontal si la ventana es muy angosta), y todas las tablas tienen barras de desplazamiento propias.
+
 Los eventos de los botones no contienen reglas de negocio: leen el formulario, llaman al servicio correspondiente y muestran el resultado. Las reglas de cobro viven en `domain/`, las transacciones en `services/` y los cálculos de reportes en `processing/`.
 
 ## 3. Manejo de errores
@@ -57,7 +59,7 @@ Los eventos de los botones no contienen reglas de negocio: leen el formulario, l
 
 ## 4. Casos de verificación 8 y 9
 
-Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre una base SQLite temporal, y `tests/test_processing.py`. Resultado: `python -m unittest discover -s tests -t .` → **54 pruebas, todas correctas**.
+Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre una base SQLite temporal, y `tests/test_processing.py`. Resultado: `python -m unittest discover -s tests -t .` → **55 pruebas, todas correctas**.
 
 ### Caso 8: la recaudación considera los pagos mensuales una sola vez
 
@@ -86,4 +88,4 @@ En todos los casos la aplicación siguió abierta y permitió continuar. Despué
 
 - Las fechas se escriben a mano en formato `YYYY-MM-DD HH:MM`, sin selector de calendario (el botón *Ahora* completa la fecha actual).
 - Las tablas se recargan completas después de cada operación. Para el volumen de un único estacionamiento esto no afecta el rendimiento, pero no escalaría a miles de registros sin paginación.
-- Si un filtro de fecha del historial queda mal escrito, el aviso vuelve a aparecer cada vez que se cambia de pestaña, hasta que se corrige o se limpia el filtro.
+- Si un filtro de fecha del historial o de reportes queda mal escrito, el aviso vuelve a aparecer después de cada operación, hasta que se corrige o se limpia el filtro.
