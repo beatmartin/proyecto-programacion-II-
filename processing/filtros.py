@@ -90,6 +90,11 @@ def _sinonimos(modalidad):
     return MODALIDADES_MINUTO if modalidad in MODALIDADES_MINUTO else (modalidad,)
 
 
+def _normalizar_busqueda(patente):
+    """Texto buscado en el mismo formato que las patentes guardadas (sin espacios ni guiones)."""
+    return patente.strip().upper().replace("-", "").replace(" ", "")
+
+
 def filtrar_suscripciones_vigentes(suscripciones, fecha_referencia):
     """Suscripciones vigentes en ``fecha_referencia``: inicio <= referencia < término."""
     if not isinstance(fecha_referencia, datetime):
@@ -107,7 +112,7 @@ def esta_vigente(suscripcion, fecha_referencia):
 
 def filtrar_historial_estadias(estadias, patente="", modalidad="Todas", fecha_inicio=None, fecha_fin=None):
     """Estadías que cumplen los filtros; el rango de fechas se aplica sobre la fecha de ingreso."""
-    patente_norm = patente.strip().upper()
+    patente_norm = _normalizar_busqueda(patente)
     modalidad_norm = modalidad.strip().lower()
     return list(
         filter(
@@ -126,7 +131,7 @@ def filtrar_historial_estadias(estadias, patente="", modalidad="Todas", fecha_in
 
 def filtrar_pagos_por_periodo(pagos, patente="", modalidad="Todas", fecha_inicio=None, fecha_fin=None):
     """Pagos que cumplen los filtros; el rango se aplica sobre la fecha de registro del pago."""
-    patente_norm = patente.strip().upper()
+    patente_norm = _normalizar_busqueda(patente)
     modalidad_norm = modalidad.strip().lower()
     return list(
         filter(

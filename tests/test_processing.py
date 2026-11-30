@@ -60,6 +60,11 @@ class TestFiltros(unittest.TestCase):
         resultado = filtrar_historial_estadias(self.ESTADIAS, patente="abcd")
         self.assertEqual([e["id"] for e in resultado], [1])
 
+    def test_busqueda_de_patente_ignora_guiones_y_espacios(self):
+        for texto in ("abcd-12", " ABCD 12 "):
+            resultado = filtrar_historial_estadias(self.ESTADIAS, patente=texto)
+            self.assertEqual([e["id"] for e in resultado], [1])
+
     def test_por_minuto_y_minuto_son_la_misma_modalidad(self):
         self.assertEqual(len(filtrar_historial_estadias(self.ESTADIAS, modalidad="Por minuto")), 1)
         self.assertEqual(len(filtrar_historial_estadias(self.ESTADIAS, modalidad="Minuto")), 1)
