@@ -19,3 +19,22 @@ Una suscripcion dura 30 dias desde `fecha_inicio` y esta vigente en el intervalo
 
 ## Integracion con otros modulos
 `Estadia.modalidad` y `Suscripcion.modalidad` devuelven el nombre en texto ("minuto", "diaria", "mensual"), que es lo que consumen `processing/` y la interfaz. `ModalidadCobro.desde_nombre()` convierte ese texto en el objeto correspondiente, util para Carlos al reconstruir entidades desde la base de datos.
+
+## Casos de verificación 1 al 5
+
+Pruebas automáticas: `tests/test_casos_1_5.py`. Cada caso reproduce un ejemplo de `seed.py` con fechas fijas, usando los servicios reales sobre una base SQLite temporal. Resultado: `python -m unittest discover -s tests -t .` → **66 pruebas, todas correctas** (12 corresponden a estos cinco casos).
+
+| Caso | Escenario | Resultado esperado | Resultado obtenido | Prueba |
+| --- | --- | --- | --- | --- |
+| **1. Cobro por minuto** | Vehículo `ABCD14` permanece 1 min 10 s con modalidad por minuto. | La fracción se redondea hacia arriba: 2 minutos = $60. | $60, un pago registrado. | `TestCaso1PorMinuto` |
+| **2. Cobro diario** | Vehículo `BGDA23` permanece 24 h exactas y, en otra estadía, 24 h 1 min. | 24 h = 1 día ($12.000); 24 h 1 min = 2 días ($24.000). | $12.000 y $24.000. | `TestCaso2Diaria` |
+| **3. Suscripción vigente** | Vehículo `CDEF34` con suscripción vigente ingresa pidiendo "minuto". | Se asigna **Mensual** automáticamente; la salida cuesta $0 y los $45.000 se cuentan una sola vez, al contratar. | Modalidad `mensual`, salida $0, recaudación mensual $45.000 con 1 pago. | `TestCaso3SuscripcionVigente` |
+| **4. Suscripción que vence con el vehículo dentro** | Vehículo `DWTR45` ingresa 1 h antes del término de su suscripción y sale 1 h después. | La estadía se inició en vigencia, por lo que cuesta $0. Un ingreso exactamente en el instante de término ya no está cubierto y vuelve a cobrar por la modalidad elegida. | Salida $0; ingreso en el término cobra por minuto ($300 por 10 min). | `TestCaso4SuscripcionVenceConVehiculoDentro` |
+| **5. Estadía activa** | Vehículo `EF1635` ingresa por minuto y aún no sale. | Aparece dentro del recinto, sin monto ni pago; no admite un segundo ingreso; al salir se cobra la permanencia. | Sin monto ni pago mientras está activa; segundo ingreso rechazado con `ValueError`; salida a los 18 min cobra $540. | `TestCaso5EstadiaActiva` |
+
+### Qué demuestran respecto del diseño POO
+
+- **Polimorfismo (casos 1, 2 y 3):** `Estadia` no pregunta qué modalidad tiene; llama a `calcular_monto()` y cada subclase de `ModalidadCobro` aplica su regla.
+- **Aritmética exacta (casos 1 y 2):** el redondeo hacia arriba usa `divmod` entre `timedelta`, por lo que 24 h exactas no generan un segundo día por errores de punto flotante.
+- **Intervalo semiabierto `[inicio, término)` (caso 4):** la suscripción incluye su instante de inicio y excluye el de término, regla compartida por `Suscripcion.esta_vigente` y `processing.filtros`.
+- **Encapsulamiento (caso 5):** una estadía activa solo expone `monto` y `fecha_salida` por lectura; únicamente `finalizar()` los establece, y consultar `calcular_monto()` no cierra la estadía.
