@@ -11,13 +11,14 @@ from processing.reportes import (
 )
 from ui.entradas import campo_obligatorio, parsear_fecha_hora, texto_ahora
 from ui.mensajes import mostrar_error, mostrar_info
+from ui.responsivo import PaginaDesplazable, ajustar_texto, crear_tabla, hacer_adaptable
 
 
-class TabVehiculos(ttk.Frame):
+class TabVehiculos(PaginaDesplazable):
     """Registro y consulta de vehículos, y contratación de suscripciones mensuales."""
 
     def __init__(self, parent, vehiculo_service, suscripcion_service, on_cambio_estado):
-        super().__init__(parent, padding=12)
+        super().__init__(parent)
         self.vehiculo_service = vehiculo_service
         self.suscripcion_service = suscripcion_service
         self.on_cambio_estado = on_cambio_estado
@@ -26,56 +27,60 @@ class TabVehiculos(ttk.Frame):
     # ------------------------------------------------------------------ widgets
 
     def _construir_widgets(self):
-        top_container = ttk.Frame(self)
-        top_container.pack(fill=tk.X, pady=(0, 12))
-        top_container.columnconfigure(0, weight=1)
-        top_container.columnconfigure(1, weight=1)
+        formularios = ttk.Frame(self.contenido)
+        formularios.pack(fill=tk.X, pady=(0, 12))
 
-        self._construir_formulario_vehiculo(top_container)
-        self._construir_formulario_suscripcion(top_container)
+        hacer_adaptable(
+            formularios,
+            [self._construir_formulario_vehiculo(formularios), self._construir_formulario_suscripcion(formularios)],
+            ancho_minimo=420,
+            opciones=(1, 2),
+            al_cambiar=self.actualizar,
+        )
         self._construir_tablas()
 
     def _construir_formulario_vehiculo(self, contenedor):
         frame = ttk.LabelFrame(contenedor, text="Registrar / Consultar Vehículo", padding=12)
-        frame.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         frame.columnconfigure(1, weight=1)
 
         ttk.Label(frame, text="Patente:").grid(row=0, column=0, sticky=tk.W, pady=4)
-        self.ent_patente = ttk.Entry(frame)
+        self.ent_patente = ttk.Entry(frame, width=12)
         self.ent_patente.grid(row=0, column=1, sticky="ew", padx=(8, 4), pady=4)
         ttk.Button(frame, text="Buscar", width=8, command=self._consultar_vehiculo).grid(row=0, column=2, pady=4)
 
         ttk.Label(frame, text="Responsable:").grid(row=1, column=0, sticky=tk.W, pady=4)
-        self.ent_responsable = ttk.Entry(frame)
+        self.ent_responsable = ttk.Entry(frame, width=12)
         self.ent_responsable.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
         ttk.Label(frame, text="Contacto (Tel/Email):").grid(row=2, column=0, sticky=tk.W, pady=4)
-        self.ent_contacto = ttk.Entry(frame)
+        self.ent_contacto = ttk.Entry(frame, width=12)
         self.ent_contacto.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
         ttk.Button(frame, text="Guardar Vehículo", style="Accent.TButton", command=self._registrar_vehiculo).grid(
             row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0)
         )
+        return frame
 
     def _construir_formulario_suscripcion(self, contenedor):
         frame = ttk.LabelFrame(contenedor, text="Contratar Suscripción Mensual (30 días)", padding=12)
-        frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         frame.columnconfigure(1, weight=1)
 
         ttk.Label(frame, text="Patente Vehículo:").grid(row=0, column=0, sticky=tk.W, pady=4)
-        self.ent_patente_sus = ttk.Entry(frame)
+        self.ent_patente_sus = ttk.Entry(frame, width=12)
         self.ent_patente_sus.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
 
         ttk.Label(frame, text="Fecha/Hora Inicio:").grid(row=1, column=0, sticky=tk.W, pady=4)
-        self.ent_inicio_sus = ttk.Entry(frame)
+        self.ent_inicio_sus = ttk.Entry(frame, width=12)
         self.ent_inicio_sus.grid(row=1, column=1, sticky="ew", padx=(8, 4), pady=4)
         ttk.Button(frame, text="Ahora", width=7, command=self._fijar_ahora_suscripcion).grid(row=1, column=2, pady=4)
 
-        ttk.Label(
+        nota = ttk.Label(
             frame,
             text="* Vigencia: 30 días consecutivos desde inicio (inclusive) hasta término (exclusive).",
             style="Subheader.TLabel",
-        ).grid(row=2, column=0, columnspan=3, sticky=tk.W, pady=(4, 10))
+        )
+        nota.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 10))
+        ajustar_texto(nota, self.actualizar)
 
         ttk.Button(
             frame,
@@ -84,41 +89,41 @@ class TabVehiculos(ttk.Frame):
             command=self._contratar_suscripcion,
         ).grid(row=3, column=0, columnspan=3, sticky="ew")
         self._fijar_ahora_suscripcion()
+        return frame
 
     def _construir_tablas(self):
-        contenedor = ttk.Frame(self)
+        contenedor = ttk.Frame(self.contenido)
         contenedor.pack(fill=tk.BOTH, expand=True)
-        contenedor.columnconfigure(0, weight=1)
-        contenedor.columnconfigure(1, weight=1)
-        contenedor.rowconfigure(0, weight=1)
 
-        self.tree_vehiculos = self._crear_tabla(
+        marco_vehiculos, self.tree_vehiculos = self._crear_seccion(
             contenedor,
             "Vehículos Registrados",
             {"patente": ("Patente", 100, tk.CENTER), "responsable": ("Responsable", 160, tk.W),
-             "contacto": ("Contacto", 150, tk.W)},
-            columna=0,
+             "contacto": ("Contacto", 170, tk.W)},
         )
         self.tree_vehiculos.bind("<<TreeviewSelect>>", self._seleccionar_vehiculo)
 
-        self.tree_suscripciones = self._crear_tabla(
+        marco_suscripciones, self.tree_suscripciones = self._crear_seccion(
             contenedor,
             "Suscripciones Vigentes (Hoy)",
-            {"patente": ("Patente", 95, tk.CENTER), "inicio": ("Inicio", 125, tk.CENTER),
-             "termino": ("Término", 125, tk.CENTER), "monto": ("Monto", 95, tk.E)},
-            columna=1,
+            {"patente": ("Patente", 95, tk.CENTER), "inicio": ("Inicio", 140, tk.CENTER),
+             "termino": ("Término", 140, tk.CENTER), "monto": ("Monto", 95, tk.E)},
+        )
+
+        hacer_adaptable(
+            contenedor,
+            [marco_vehiculos, marco_suscripciones],
+            ancho_minimo=420,
+            opciones=(1, 2),
+            al_cambiar=self.actualizar,
         )
 
     @staticmethod
-    def _crear_tabla(contenedor, titulo, columnas, columna):
+    def _crear_seccion(contenedor, titulo, columnas):
         frame = ttk.LabelFrame(contenedor, text=titulo, padding=8)
-        frame.grid(row=0, column=columna, sticky="nsew", padx=(0, 6) if columna == 0 else (6, 0))
-        tree = ttk.Treeview(frame, columns=tuple(columnas), show="headings")
-        for col, (texto, ancho, alineacion) in columnas.items():
-            tree.heading(col, text=texto)
-            tree.column(col, width=ancho, anchor=alineacion)
-        tree.pack(fill=tk.BOTH, expand=True)
-        return tree
+        marco, tabla = crear_tabla(frame, columnas, filas_visibles=7)
+        marco.pack(fill=tk.BOTH, expand=True)
+        return frame, tabla
 
     # ---------------------------------------------------------------- acciones
 

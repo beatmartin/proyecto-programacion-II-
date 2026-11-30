@@ -5,6 +5,17 @@ from ui.tab_operaciones import TabOperaciones
 from ui.tab_vehiculos import TabVehiculos
 from ui.tab_historial import TabHistorial
 from ui.tab_reportes import TabReportes
+from ui.responsivo import activar_rueda_del_raton
+
+# Bajo este ancho de ventana las pestañas usan nombres cortos.
+ANCHO_PESTANAS_CORTAS = 820
+TITULOS_LARGOS = (
+    "Operaciones (Ingreso / Salida)",
+    "Vehículos y Suscripciones",
+    "Historial y Consultas",
+    "Reportes de Recaudación",
+)
+TITULOS_CORTOS = ("Operaciones", "Vehículos", "Historial", "Reportes")
 
 
 class EstacionamientoApp(tk.Tk):
@@ -17,8 +28,10 @@ class EstacionamientoApp(tk.Tk):
         self.suscripcion_service = suscripcion_service
 
         self.title("Sistema de Gestión y Cobro de Estacionamiento")
-        self.geometry("1040x680")
-        self.minsize(920, 600)
+        ancho = min(1100, self.winfo_screenwidth() - 40)
+        alto = min(720, self.winfo_screenheight() - 80)
+        self.geometry(f"{ancho}x{alto}")
+        self.minsize(480, 360)
 
         self._configurar_estilos()
         self._construir_interfaz()
@@ -55,8 +68,20 @@ class EstacionamientoApp(tk.Tk):
             style="Subheader.TLabel",
         ).pack(anchor=tk.W)
 
+        # La barra de estado se ubica antes que las pestañas para que no se oculte.
+        self.status_var = tk.StringVar(value="Sistema listo.")
+        status_bar = ttk.Label(
+            self,
+            textvariable=self.status_var,
+            relief=tk.SUNKEN,
+            anchor=tk.W,
+            padding=(10, 4),
+            font=("Segoe UI", 9),
+        )
+        status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=14, pady=(6, 8))
+        self.notebook.pack(fill=tk.BOTH, expand=True, padx=8, pady=(6, 8))
 
         self.tab_operaciones = TabOperaciones(
             self.notebook,
@@ -78,25 +103,26 @@ class EstacionamientoApp(tk.Tk):
             estacionamiento_service=self.estacionamiento_service,
         )
 
-        self.notebook.add(self.tab_operaciones, text="  Operaciones (Ingreso / Salida)  ")
-        self.notebook.add(self.tab_vehiculos, text="  Vehículos y Suscripciones  ")
-        self.notebook.add(self.tab_historial, text="  Historial y Consultas  ")
-        self.notebook.add(self.tab_reportes, text="  Reportes de Recaudación  ")
+        pestanas = (self.tab_operaciones, self.tab_vehiculos, self.tab_historial, self.tab_reportes)
+        for pestana, titulo in zip(pestanas, TITULOS_LARGOS):
+            self.notebook.add(pestana, text=f"  {titulo}  ")
 
-        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self.refrescar_vistas())
-
-        self.status_var = tk.StringVar(value="Sistema listo.")
-        status_bar = ttk.Label(
-            self,
-            textvariable=self.status_var,
-            relief=tk.SUNKEN,
-            anchor=tk.W,
-            padding=(10, 4),
-            font=("Segoe UI", 9),
-        )
-        status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+        self._pestanas_cortas = False
+        self.bind("<Configure>", self._ajustar_titulos)
+        activar_rueda_del_raton(self)
 
         self.refrescar_vistas()
+
+    def _ajustar_titulos(self, evento):
+        """Acorta los nombres de las pestañas cuando la ventana es angosta."""
+        if evento.widget is not self:
+            return
+        cortas = evento.width < ANCHO_PESTANAS_CORTAS
+        if cortas == self._pestanas_cortas:
+            return
+        self._pestanas_cortas = cortas
+        for indice, titulo in enumerate(TITULOS_CORTOS if cortas else TITULOS_LARGOS):
+            self.notebook.tab(indice, text=f"  {titulo}  ")
 
     def refrescar_vistas(self):
         """Recarga todas las tablas para que reflejen la última operación."""

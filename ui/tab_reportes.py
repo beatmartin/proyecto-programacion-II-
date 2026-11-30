@@ -8,47 +8,60 @@ from processing.reportes import (
 )
 from ui.entradas import parsear_rango_fechas
 from ui.mensajes import mostrar_error
+from ui.responsivo import PaginaDesplazable, crear_tabla, hacer_adaptable
 
 
-class TabReportes(ttk.Frame):
+class TabReportes(PaginaDesplazable):
     """Recaudación total y por modalidad, filtrada por la fecha de registro del pago."""
 
     def __init__(self, parent, estacionamiento_service):
-        super().__init__(parent, padding=12)
+        super().__init__(parent)
         self.estacionamiento_service = estacionamiento_service
         self._construir_widgets()
 
     def _construir_widgets(self):
+        self._construir_periodo()
+        self._construir_tarjetas()
+        self._construir_desglose()
+
+    def _construir_periodo(self):
         # --- Filtro por Período ---
-        frame_periodo = ttk.LabelFrame(self, text="Período de Recaudación (Fecha de Registro de Pago)", padding=10)
+        frame_periodo = ttk.LabelFrame(
+            self.contenido, text="Período de Recaudación (Fecha de Registro de Pago)", padding=10
+        )
         frame_periodo.pack(fill=tk.X, pady=(0, 12))
+        barra = ttk.Frame(frame_periodo)
+        barra.pack(fill=tk.X)
 
-        ttk.Label(frame_periodo, text="Desde (YYYY-MM-DD):").grid(row=0, column=0, padx=(0, 6), pady=4)
-        self.ent_desde = ttk.Entry(frame_periodo, width=15)
-        self.ent_desde.grid(row=0, column=1, padx=(0, 14), pady=4)
+        grupos = [ttk.Frame(barra) for _ in range(3)]
 
-        ttk.Label(frame_periodo, text="Hasta (YYYY-MM-DD):").grid(row=0, column=2, padx=(0, 6), pady=4)
-        self.ent_hasta = ttk.Entry(frame_periodo, width=15)
-        self.ent_hasta.grid(row=0, column=3, padx=(0, 14), pady=4)
+        ttk.Label(grupos[0], text="Desde (YYYY-MM-DD):").pack(anchor=tk.W)
+        self.ent_desde = ttk.Entry(grupos[0], width=12)
+        self.ent_desde.pack(fill=tk.X)
+
+        ttk.Label(grupos[1], text="Hasta (YYYY-MM-DD):").pack(anchor=tk.W)
+        self.ent_hasta = ttk.Entry(grupos[1], width=12)
+        self.ent_hasta.pack(fill=tk.X)
 
         ttk.Button(
-            frame_periodo,
+            grupos[2],
             text="Calcular Recaudación",
             style="Accent.TButton",
             command=self.generar_reporte,
-        ).grid(row=0, column=4, padx=(0, 8), pady=4)
+        ).pack(side=tk.LEFT, anchor=tk.S, padx=(0, 6))
 
         ttk.Button(
-            frame_periodo,
+            grupos[2],
             text="Todo el Historial",
             command=self._limpiar_periodo,
-        ).grid(row=0, column=5, pady=4)
+        ).pack(side=tk.LEFT, anchor=tk.S)
 
+        hacer_adaptable(barra, grupos, ancho_minimo=310, opciones=(1, 2, 3), al_cambiar=self.actualizar)
+
+    def _construir_tarjetas(self):
         # --- Tarjetas de Resumen ---
-        cards_frame = ttk.Frame(self)
+        cards_frame = ttk.Frame(self.contenido)
         cards_frame.pack(fill=tk.X, pady=(0, 12))
-        for idx in range(4):
-            cards_frame.columnconfigure(idx, weight=1)
 
         self.var_total = tk.StringVar(value="$0")
         self.var_minuto = tk.StringVar(value="$0")
@@ -61,29 +74,31 @@ class TabReportes(ttk.Frame):
             ("MODALIDAD DIARIA", self.var_diaria),
             ("SUSCRIPCIONES MENSUALES", self.var_mensual),
         ]
-        for idx, (titulo, variable) in enumerate(tarjetas):
+        cards = []
+        for titulo, variable in tarjetas:
             card = tk.Frame(cards_frame, bg="#ffffff", bd=1, relief=tk.SOLID, padx=14, pady=12)
-            card.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 6, 0))
             ttk.Label(card, text=titulo, style="CardTitle.TLabel").pack(anchor=tk.W)
             ttk.Label(card, textvariable=variable, style="CardValue.TLabel").pack(anchor=tk.W, pady=(6, 0))
+            cards.append(card)
 
+        hacer_adaptable(cards_frame, cards, ancho_minimo=215, opciones=(1, 2, 4), al_cambiar=self.actualizar)
+
+    def _construir_desglose(self):
         # --- Tabla de Distribución por Modalidad ---
-        frame_desglose = ttk.LabelFrame(self, text="Distribución de Ingresos por Modalidad", padding=10)
+        frame_desglose = ttk.LabelFrame(self.contenido, text="Distribución de Ingresos por Modalidad", padding=10)
         frame_desglose.pack(fill=tk.BOTH, expand=True)
 
-        columnas = ("modalidad", "cantidad", "recaudado", "porcentaje")
-        self.tree_reporte = ttk.Treeview(frame_desglose, columns=columnas, show="headings")
-        self.tree_reporte.heading("modalidad", text="Modalidad de Pago")
-        self.tree_reporte.heading("cantidad", text="Cantidad de Pagos")
-        self.tree_reporte.heading("recaudado", text="Monto Recaudado (CLP)")
-        self.tree_reporte.heading("porcentaje", text="Participación (%)")
-
-        self.tree_reporte.column("modalidad", width=200, anchor=tk.W)
-        self.tree_reporte.column("cantidad", width=150, anchor=tk.CENTER)
-        self.tree_reporte.column("recaudado", width=180, anchor=tk.E)
-        self.tree_reporte.column("porcentaje", width=150, anchor=tk.CENTER)
-
-        self.tree_reporte.pack(fill=tk.BOTH, expand=True)
+        marco, self.tree_reporte = crear_tabla(
+            frame_desglose,
+            {
+                "modalidad": ("Modalidad de Pago", 160, tk.W),
+                "cantidad": ("Cantidad de Pagos", 150, tk.CENTER),
+                "recaudado": ("Monto Recaudado (CLP)", 190, tk.E),
+                "porcentaje": ("Participación (%)", 150, tk.CENTER),
+            },
+            filas_visibles=4,
+        )
+        marco.pack(fill=tk.BOTH, expand=True)
 
     def _limpiar_periodo(self):
         self.ent_desde.delete(0, tk.END)
