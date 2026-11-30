@@ -18,7 +18,7 @@ class Estadia:
         if fecha_salida is not None:
             self.__fecha_salida = self._validar_salida(fecha_salida)
             self.__monto = (
-                monto
+                self._validar_monto(monto)
                 if monto is not None
                 else self.__modalidad.calcular_monto(self.__fecha_ingreso, fecha_salida)
             )
@@ -74,6 +74,12 @@ class Estadia:
     @property
     def activa(self):
         return self.__fecha_salida is None
+
+    @staticmethod
+    def _validar_monto(valor):
+        if not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
+            raise ValueError("El monto de la estadia debe ser un entero mayor o igual a 0.")
+        return valor
 
     def _validar_salida(self, fecha_salida):
         if not isinstance(fecha_salida, datetime):

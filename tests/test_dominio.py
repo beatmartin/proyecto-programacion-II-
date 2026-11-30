@@ -120,6 +120,14 @@ class TestValidaciones(unittest.TestCase):
             Pago(-1, T0, "minuto", "ABCD12", estadia_id=1)
         self.assertEqual(Pago(0, T0, "mensual", "ABCD12", estadia_id=1).tipo, "estadia")
 
+    def test_estadia_valida_el_monto_recibido(self):
+        salida = T0 + timedelta(minutes=1)
+        for malo in (-500, "abc", 12.5, True):
+            with self.assertRaises(ValueError):
+                Estadia("ABCD12", T0, "minuto", fecha_salida=salida, monto=malo)
+        self.assertEqual(Estadia("ABCD12", T0, "minuto", fecha_salida=salida, monto=0).monto, 0)
+        self.assertEqual(Estadia("ABCD12", T0, "minuto", fecha_salida=salida, monto=30).monto, 30)
+
 
 class TestCompatibilidadConProcessing(unittest.TestCase):
     def test_processing_lee_los_objetos_de_dominio(self):
