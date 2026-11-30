@@ -17,12 +17,15 @@ El redondeo hacia arriba usa `divmod` entre `timedelta`, es decir aritmetica exa
 ## Reglas de suscripcion
 Una suscripcion dura 30 dias desde `fecha_inicio` y esta vigente en el intervalo `[inicio, termino)`. Una estadia queda cubierta si su ingreso ocurre dentro de ese intervalo (`cubre_ingreso`). `se_superpone_con` permite a la capa de persistencia rechazar suscripciones superpuestas de una misma patente.
 
+## Diagrama de clases UML
+El diagrama del dominio está en `docs/uml_dominio.md` (Mermaid) y refleja la estructura implementada en `domain/`: la jerarquía `ModalidadCobro` → `PorMinuto` / `Diaria` / `Mensual`, las entidades `Vehiculo`, `Estadia`, `Suscripcion` y `Pago` con sus atributos privados y propiedades, y las relaciones entre ellas. El diagrama de la capa de persistencia y los servicios está en `docs/uml_persistencia_servicios.md`.
+
 ## Integracion con otros modulos
 `Estadia.modalidad` y `Suscripcion.modalidad` devuelven el nombre en texto ("minuto", "diaria", "mensual"), que es lo que consumen `processing/` y la interfaz. `ModalidadCobro.desde_nombre()` convierte ese texto en el objeto correspondiente, util para Carlos al reconstruir entidades desde la base de datos.
 
 ## Casos de verificación 1 al 5
 
-Pruebas automáticas: `tests/test_casos_1_5.py`. Cada caso reproduce un ejemplo de `seed.py` con fechas fijas, usando los servicios reales sobre una base SQLite temporal. Resultado: `python -m unittest discover -s tests -t .` → **66 pruebas, todas correctas** (12 corresponden a estos cinco casos).
+Pruebas automáticas: `tests/test_casos_1_5.py`. Cada caso reproduce un ejemplo de `seed.py` con fechas fijas, usando los servicios reales sobre una base SQLite temporal. Resultado: `python -m unittest discover -s tests -t .` → **67 pruebas, todas correctas** (12 corresponden a estos cinco casos).
 
 | Caso | Escenario | Resultado esperado | Resultado obtenido | Prueba |
 | --- | --- | --- | --- | --- |
