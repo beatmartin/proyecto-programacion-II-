@@ -41,6 +41,7 @@ class Suscripcion:
         if not isinstance(valor, datetime):
             raise ValueError("fecha_inicio debe ser datetime.")
         self.__fecha_inicio = valor
+        self.__fecha_termino = valor + timedelta(days=Mensual.DURACION_DIAS)
 
     @property
     def fecha_termino(self):
@@ -52,8 +53,8 @@ class Suscripcion:
 
     @monto.setter
     def monto(self, valor):
-        if not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-            raise ValueError("El monto debe ser un entero mayor o igual a 0.")
+        if not isinstance(valor, int) or isinstance(valor, bool) or valor <= 0:
+            raise ValueError("El monto de la suscripcion debe ser un entero mayor a 0.")
         self.__monto = valor
 
     @property

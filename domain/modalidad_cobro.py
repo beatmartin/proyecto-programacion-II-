@@ -7,10 +7,13 @@ class ModalidadCobro(ABC):
 
     Cada subclase implementa calcular_monto() con su propia regla.
     El resto del sistema solo depende de esta interfaz (polimorfismo).
+    La tarifa es un atributo privado (__tarifa) validado por su setter.
     """
 
     NOMBRE = ""
-    TARIFA = 0
+
+    def __init__(self, tarifa):
+        self.tarifa = tarifa
 
     @property
     def nombre(self):
@@ -18,7 +21,13 @@ class ModalidadCobro(ABC):
 
     @property
     def tarifa(self):
-        return self.TARIFA
+        return self.__tarifa
+
+    @tarifa.setter
+    def tarifa(self, valor):
+        if not isinstance(valor, int) or isinstance(valor, bool) or valor <= 0:
+            raise ValueError("La tarifa debe ser un entero positivo.")
+        self.__tarifa = valor
 
     @abstractmethod
     def calcular_monto(self, fecha_ingreso, fecha_salida):
@@ -53,19 +62,21 @@ class ModalidadCobro(ABC):
         raise ValueError(f"Modalidad de cobro desconocida: {nombre!r}")
 
     def __repr__(self):
-        return f"{self.__class__.__name__}(tarifa={self.TARIFA})"
+        return f"{self.__class__.__name__}(tarifa={self.tarifa})"
 
 
 class PorMinuto(ModalidadCobro):
     """$30 por minuto. Toda fraccion se redondea hacia arriba (minimo 1 minuto)."""
 
     NOMBRE = "minuto"
-    TARIFA = 30
+
+    def __init__(self, tarifa=30):
+        super().__init__(tarifa)
 
     def calcular_monto(self, fecha_ingreso, fecha_salida):
         self._validar_rango(fecha_ingreso, fecha_salida)
         minutos = self._bloques_hacia_arriba(fecha_salida - fecha_ingreso, timedelta(minutes=1))
-        return minutos * self.TARIFA
+        return minutos * self.tarifa
 
 
 class Diaria(ModalidadCobro):
@@ -73,12 +84,14 @@ class Diaria(ModalidadCobro):
     se cobra como dia completo (minimo 1 dia)."""
 
     NOMBRE = "diaria"
-    TARIFA = 12000
+
+    def __init__(self, tarifa=12000):
+        super().__init__(tarifa)
 
     def calcular_monto(self, fecha_ingreso, fecha_salida):
         self._validar_rango(fecha_ingreso, fecha_salida)
         dias = self._bloques_hacia_arriba(fecha_salida - fecha_ingreso, timedelta(hours=24))
-        return dias * self.TARIFA
+        return dias * self.tarifa
 
 
 class Mensual(ModalidadCobro):
@@ -86,8 +99,10 @@ class Mensual(ModalidadCobro):
     iniciada durante la vigencia cuesta $0 al salir."""
 
     NOMBRE = "mensual"
-    TARIFA = 45000
     DURACION_DIAS = 30
+
+    def __init__(self, tarifa=45000):
+        super().__init__(tarifa)
 
     def calcular_monto(self, fecha_ingreso, fecha_salida):
         self._validar_rango(fecha_ingreso, fecha_salida)
@@ -95,4 +110,4 @@ class Mensual(ModalidadCobro):
 
     def monto_suscripcion(self):
         """Monto fijo que se paga al contratar la suscripcion."""
-        return self.TARIFA
+        return self.tarifa
