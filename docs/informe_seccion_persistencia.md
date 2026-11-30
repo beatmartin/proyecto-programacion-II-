@@ -1,0 +1,18 @@
+# Persistencia SQLite, SQLAlchemy ORM y Servicios Transaccionales
+
+## Arquitectura de persistencia e integridad referencial
+La capa de persistencia (`database/`) está desacoplada de las reglas de negocio (`domain/`) y administra el almacenamiento en SQLite (`estacionamiento.db`) mediante SQLAlchemy 2.0:
+- **Motor y sesiones (`connection.py`):** Configura el *engine* SQLite y activa la validación estricta de claves foráneas en cada conexión mediante el evento `PRAGMA foreign_keys=ON`. Provee `SessionLocal` y la función `inicializar_bd()` para crear el esquema automáticamente.
+- **Modelos ORM (`models.py`):** Define cuatro tablas relacionales: `vehiculos` (`VehiculoModel`), `estadias` (`EstadiaModel`), `suscripciones` (`SuscripcionModel`) y `pagos` (`PagoModel`). Se imponen restricciones de unicidad (`patente` única en `vehiculos`), nulabilidad explícita y claves foráneas opcionales (`estadia_id` y `suscripcion_id`) en `pagos`, complementadas con una restricción de verificación (`CheckConstraint`) que garantiza exclusividad (un pago pertenece a una estadía o a una suscripción, nunca a ambas ni a ninguna).
+- **Repositorios (`repositories.py`):** Encapsula las consultas CRUD utilizando `select()` y carga ansiosa (`joinedload`) para evitar errores de sesión cerrada (`DetachedInstanceError`) al pasar objetos ORM hacia la capa de presentación.
+
+## Manejo de transacciones atómicas (`services/`)
+La capa de servicios (`VehiculoService`, `SuscripcionService` y `EstacionamientoService`) actúa como orquestadora entre el dominio y los repositorios, garantizando atomicidad mediante bloques `try / except` con `session.commit()` y `session.rollback()`:
+- **Contratación de suscripción (`SuscripcionService.contratar_suscripcion`):** Inserta el registro en `suscripciones`, ejecuta `session.flush()` para obtener el identificador generado sin cerrar la transacción, crea el registro asociado en `pagos` con la fecha de registro actual (`datetime.now()`) y confirma ambos cambios con un único `session.commit()`. Si ocurre cualquier error de validación o integridad, `session.rollback()` revierte ambas inserciones.
+- **Cierre de estadía y cobro (`EstacionamientoService.registrar_salida`):** Reconstruye la entidad de dominio `Estadia` para calcular el monto de forma polimórfica (`estadia_dominio.finalizar()`), actualiza `fecha_salida` y `monto_cobrado` en `estadias`, inserta el registro en `pagos` y confirma ambas operaciones atómicamente.
+
+## Evidencia de casos de prueba (Casos 6 y 7)
+| Caso | Escenario probado | Mecanismo aplicado | Resultado verificado en BD y UI |
+| --- | --- | --- | --- |
+| **Caso 6: Rechazo de patente duplicada y suscripción superpuesta** | Intentar registrar una patente ya existente (ej. `ABCD14`) o contratar una suscripción mensual cuyo rango `[inicio, termino)` intersecta una suscripción vigente del mismo vehículo. | Validación previa en `VehiculoRepository.obtener_por_patente()` y `SuscripcionRepository.existe_superposicion()`, respaldada por `unique=True` y `session.rollback()`. | Se lanza `ValueError` descriptivo mostrado en alerta UI; no se crean filas duplicadas ni pagos huérfanos en SQLite. |
+| **Caso 7: Persistencia entre reinicios y atomicidad de cobro** | Registrar vehículos, suscripciones y estadías, cerrar completamente la aplicación (`main.py`) y volver a abrirla. | Almacenamiento relacional en `estacionamiento.db` con `commit()` atómico en cierre de estadía + pago y suscripción + pago. | Al reiniciar el sistema, todos los vehículos, estadías activas/finalizadas, pagos y reportes de recaudación permanecen íntegros. |

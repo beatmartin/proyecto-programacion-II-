@@ -13,6 +13,7 @@ class SuscripcionService:
             monto: int | None = None,
     ) -> SuscripcionModel:
         entidad = Suscripcion(patente=patente, fecha_inicio=fecha_inicio, monto=monto)
+        fecha_registro = datetime.now()
 
         with SessionLocal() as session:
             vehiculo_repo = VehiculoRepository(session)
@@ -43,7 +44,7 @@ class SuscripcionService:
 
                 pago_dominio = Pago(
                     monto=int(entidad.monto),
-                    fecha_pago=entidad.fecha_inicio,
+                    fecha_pago=fecha_registro,
                     modalidad=entidad.modalidad,
                     patente=entidad.patente,
                     suscripcion_id=nueva_suscripcion.id,
