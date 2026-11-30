@@ -128,6 +128,73 @@ class TestValidaciones(unittest.TestCase):
         self.assertEqual(Estadia("ABCD12", T0, "minuto", fecha_salida=salida, monto=0).monto, 0)
         self.assertEqual(Estadia("ABCD12", T0, "minuto", fecha_salida=salida, monto=30).monto, 30)
 
+    def test_estadia_rechaza_ingreso_posterior_a_la_salida(self):
+        e = Estadia("ABCD12", T0, "minuto")
+        e.finalizar(T0 + timedelta(minutes=5))
+        with self.assertRaises(ValueError):
+            e.fecha_ingreso = T0 + timedelta(minutes=10)
+        e.fecha_ingreso = T0 - timedelta(minutes=1)
+        self.assertEqual(e.fecha_ingreso, T0 - timedelta(minutes=1))
+        # Una estadia activa (sin salida) acepta cualquier fecha de ingreso valida.
+        activa = Estadia("ABCD12", T0, "minuto")
+        activa.fecha_ingreso = T0 + timedelta(days=1)
+        self.assertEqual(activa.fecha_ingreso, T0 + timedelta(days=1))
+
+    def test_suscripcion_rechaza_monto_cero_o_negativo(self):
+        for malo in (0, -1, 45000.0, "45000", True):
+            with self.assertRaises(ValueError):
+                Suscripcion("ABCD12", T0, monto=malo)
+        s = Suscripcion("ABCD12", T0)
+        with self.assertRaises(ValueError):
+            s.monto = 0
+        self.assertEqual(s.monto, 45000)
+
+    def test_cambiar_fecha_inicio_recalcula_el_termino(self):
+        s = Suscripcion("ABCD12", T0)
+        nuevo_inicio = T0 + timedelta(days=7)
+        s.fecha_inicio = nuevo_inicio
+        self.assertEqual(s.fecha_termino, nuevo_inicio + timedelta(days=30))
+        self.assertTrue(s.cubre_ingreso(nuevo_inicio))
+        self.assertFalse(s.cubre_ingreso(T0))
+
+
+class TestTarifasEncapsuladas(unittest.TestCase):
+    def test_tarifas_por_defecto(self):
+        self.assertEqual(
+            (PorMinuto().tarifa, Diaria().tarifa, Mensual().tarifa), (30, 12000, 45000)
+        )
+
+    def test_tarifa_ya_no_es_atributo_publico_de_clase(self):
+        for clase in (ModalidadCobro, PorMinuto, Diaria, Mensual):
+            self.assertFalse(hasattr(clase, "TARIFA"))
+
+    def test_tarifa_invalida_se_rechaza_al_crear(self):
+        for mala in (-30, 0, 30.5, "30", None, True):
+            with self.assertRaises(ValueError):
+                PorMinuto(mala)
+            with self.assertRaises(ValueError):
+                Diaria(mala)
+            with self.assertRaises(ValueError):
+                Mensual(mala)
+
+    def test_setter_valida_y_no_altera_el_valor_ante_error(self):
+        m = PorMinuto()
+        with self.assertRaises(ValueError):
+            m.tarifa = -5
+        self.assertEqual(m.tarifa, 30)
+        m.tarifa = 40
+        self.assertEqual(m.calcular_monto(T0, T0 + timedelta(minutes=2)), 80)
+
+    def test_el_estado_interno_es_privado(self):
+        m = Diaria()
+        self.assertFalse(hasattr(m, "__tarifa"))
+        self.assertEqual(m._ModalidadCobro__tarifa, 12000)  # name mangling
+        self.assertEqual(repr(m), "Diaria(tarifa=12000)")
+
+    def test_monto_de_suscripcion_usa_la_tarifa_de_la_instancia(self):
+        self.assertEqual(Mensual().monto_suscripcion(), 45000)
+        self.assertEqual(Mensual(50000).monto_suscripcion(), 50000)
+
 
 class TestCompatibilidadConProcessing(unittest.TestCase):
     def test_processing_lee_los_objetos_de_dominio(self):
