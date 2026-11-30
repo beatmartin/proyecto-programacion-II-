@@ -43,6 +43,9 @@ class Estadia:
     def fecha_ingreso(self, valor):
         if not isinstance(valor, datetime):
             raise ValueError("fecha_ingreso debe ser datetime.")
+        salida = getattr(self, "_Estadia__fecha_salida", None)
+        if salida is not None and valor > salida:
+            raise ValueError("La fecha de ingreso no puede ser posterior a la de salida.")
         self.__fecha_ingreso = valor
 
     @property
