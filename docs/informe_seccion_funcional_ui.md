@@ -32,7 +32,7 @@ Las funciones trabajan con modelos ORM, entidades de dominio o diccionarios por 
 
 ### Decisión de diseño: el pago mensual se cuenta una sola vez
 
-Al cerrar una estadía cubierta por una suscripción, el servicio la finaliza con un cobro de $0 y no crea un registro en `pagos`, porque no hay un ingreso nuevo (la pauta deja como opcional registrar ese cobro). Además, `calcular_resumen_recaudacion` considera como recaudación mensual **solo los pagos asociados a una suscripción** (`es_pago_de_suscripcion`), y no cualquier pago con modalidad mensual. Así, el pago de contratación se cuenta una sola vez sin depender de cómo se registren las estadías cubiertas.
+Al cerrar una estadía cubierta por una suscripción, `Mensual.calcular_monto()` devuelve $0: ese es el cobro adicional de la estadía, que queda guardado en la propia estadía (`monto_cobrado`) y se ve en el historial como *Cobro Estadía $0*. Es un concepto distinto del pago de contratación (`Mensual.monto_suscripcion()`, $45.000), que es el único que genera un registro en `pagos`, porque la pauta indica que las estadías cubiertas no generan un nuevo ingreso monetario ni un segundo pago. Además, `calcular_resumen_recaudacion` considera como recaudación mensual **solo los pagos asociados a una suscripción** (`es_pago_de_suscripcion`), y no cualquier pago con modalidad mensual, así que el pago de contratación se cuenta una sola vez.
 
 ## 2. Interfaz gráfica (`ui/`)
 
