@@ -60,9 +60,9 @@ class EstacionamientoService:
             else:
                 modalidad_obj = ModalidadCobro.desde_nombre(modalidad)
                 if isinstance(modalidad_obj, Mensual):
-                 raise ValueError(
-                     f"El vehículo {patente_norm} no tiene una suscripción vigente."
-                 )
+                    raise ValueError(
+                        f"El vehículo {patente_norm} no tiene una suscripción vigente."
+                    )
 
             # Validación mediante la entidad de dominio
             estadia_dominio = Estadia(
