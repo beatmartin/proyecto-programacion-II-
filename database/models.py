@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database.connection import Base
 
@@ -20,6 +20,14 @@ class VehiculoModel(Base):
 
 class EstadiaModel(Base):
     __tablename__ = "estadias"
+    __table_args__ = (
+        Index(
+            "uq_estadia_activa",
+            "vehiculo_id",
+            unique=True,
+            sqlite_where=text("fecha_salida IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     vehiculo_id: Mapped[int] = mapped_column(ForeignKey("vehiculos.id"), nullable=False)
@@ -49,6 +57,12 @@ class SuscripcionModel(Base):
 
 class PagoModel(Base):
     __tablename__ = "pagos"
+    __table_args__ = (
+        CheckConstraint(
+            "(estadia_id IS NULL) != (suscripcion_id IS NULL)",
+            name="ck_pago_origen",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     fecha_pago: Mapped[datetime] = mapped_column(DateTime, nullable=False)

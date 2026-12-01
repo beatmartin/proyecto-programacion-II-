@@ -43,7 +43,7 @@ classDiagram
         class VehiculoService {
             +registrar_vehiculo(patente, responsable, contacto) VehiculoModel
             +buscar_por_patente(patente) VehiculoModel
-            +listar_vehiculo() list~VehiculoModel~
+            +listar_vehiculos() list~VehiculoModel~
         }
         class SuscripcionService {
             +contratar_suscripcion(patente, fecha_inicio, monto) SuscripcionModel
