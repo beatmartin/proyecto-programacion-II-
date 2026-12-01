@@ -32,7 +32,7 @@ Las funciones trabajan con modelos ORM, entidades de dominio o diccionarios por 
 
 ### Decisión de diseño: el pago mensual se cuenta una sola vez
 
-Al cerrar una estadía cubierta por una suscripción, el servicio registra un cobro de $0 asociado a la estadía. La pauta pide representarlo como un concepto distinto del pago de contratación. Por eso `calcular_resumen_recaudacion` considera como recaudación mensual **solo los pagos asociados a una suscripción** (`es_pago_de_suscripcion`). Los cobros de $0 no suman ni cuentan, y en el historial de pagos aparecen con el concepto *Estadía cubierta*.
+Al cerrar una estadía cubierta por una suscripción, el servicio la finaliza con un cobro de $0 y no crea un registro en `pagos`, porque no hay un ingreso nuevo (la pauta deja como opcional registrar ese cobro). Además, `calcular_resumen_recaudacion` considera como recaudación mensual **solo los pagos asociados a una suscripción** (`es_pago_de_suscripcion`), y no cualquier pago con modalidad mensual. Así, el pago de contratación se cuenta una sola vez sin depender de cómo se registren las estadías cubiertas.
 
 ## 2. Interfaz gráfica (`ui/`)
 
@@ -59,7 +59,7 @@ Los eventos de los botones no contienen reglas de negocio: leen el formulario, l
 
 ## 4. Casos de verificación 8 y 9
 
-Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre una base SQLite temporal, y `tests/test_processing.py`. Resultado: `python -m unittest discover -s tests -t .` → **55 pruebas, todas correctas**.
+Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre una base SQLite temporal, y `tests/test_processing.py`. Resultado: `python -m unittest discover -s tests -t .` → **77 pruebas, todas correctas**.
 
 ### Caso 8: la recaudación considera los pagos mensuales una sola vez
 

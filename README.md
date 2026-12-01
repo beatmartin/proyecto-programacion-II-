@@ -83,6 +83,8 @@ Se necesita **Python 3.10 o superior** con Tkinter. En Windows y macOS Tkinter v
 
 Ejecute los comandos desde la carpeta raíz del proyecto: la base de datos `estacionamiento.db` se crea en la carpeta desde donde se ejecuta.
 
+> **Si ya tenía una base de datos de una versión anterior:** borre `estacionamiento.db` y vuelva a ejecutar `python seed.py`. Las tablas se crean solo cuando no existen, así que una base antigua no tendría las restricciones nuevas (una sola estadía activa por vehículo y cada pago asociado a una estadía o a una suscripción).
+
 ### Cargar datos de prueba
 
 ```bash

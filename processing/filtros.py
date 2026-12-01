@@ -3,11 +3,6 @@ from datetime import datetime
 FORMATOS_FECHA = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d")
 MODALIDADES_MINUTO = ("minuto", "por minuto")
 
-
-# =============================================================================
-# LECTURA DE REGISTROS (sin efectos secundarios)
-# =============================================================================
-
 def obtener_valor(registro, *claves, default=None):
     """Devuelve el primer valor no nulo encontrado entre las ``claves``.
 
@@ -68,10 +63,6 @@ def es_pago_de_suscripcion(pago):
     """True si el pago se originó al contratar una suscripción mensual."""
     return obtener_valor(pago, "suscripcion_id", "suscripcion") is not None
 
-
-# =============================================================================
-# FILTROS (filter + lambda)
-# =============================================================================
 
 def _cumple_filtros(registro, fecha, patente, modalidad, fecha_inicio, fecha_fin):
     """Regla común de búsqueda por patente, modalidad y rango de fechas."""

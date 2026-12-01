@@ -6,7 +6,6 @@ DATABASE_URL = "sqlite:///estacionamiento.db"
 
 engine = create_engine(DATABASE_URL, echo=False)
 
-# Activa la validación de claves foráneas en SQLite en cada conexión
 @event.listens_for(Engine, "connect")
 def _habilitar_llaves_foraneas(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
