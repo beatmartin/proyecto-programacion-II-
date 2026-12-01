@@ -55,11 +55,14 @@ class EstacionamientoService:
 
             # Si posee suscripción vigente al ingresar, se asigna Mensual automáticamente.
             suscripcion_vigente = suscripcion_repo.obtener_vigente(vehiculo.id, momento_ingreso)
-            modalidad_obj = (
-                Mensual()
-                if suscripcion_vigente is not None
-                else ModalidadCobro.desde_nombre(modalidad)
-            )
+            if suscripcion_vigente is not None:
+                modalidad_obj = Mensual()
+            else:
+                modalidad_obj = ModalidadCobro.desde_nombre(modalidad)
+                if isinstance(modalidad_obj, Mensual):
+                    raise ValueError(
+                        f"El vehículo {patente_norm} no tiene una suscripción vigente."
+                        )
 
             # Validación mediante la entidad de dominio
             estadia_dominio = Estadia(
@@ -126,14 +129,15 @@ class EstacionamientoService:
                 estadia_orm.fecha_salida = estadia_dominio.fecha_salida
                 estadia_orm.monto_cobrado = monto_cobrado
 
-                pago_orm = PagoModel(
-                    fecha_pago=pago_dominio.fecha_pago,
-                    monto=pago_dominio.monto,
-                    modalidad=pago_dominio.modalidad,
-                    estadia_id=estadia_orm.id,
-                )
-                session.add(pago_orm)
-
+                if monto_cobrado > 0:
+                    session.add(
+                        PagoModel(
+                            fecha_pago=pago_dominio.fecha_pago,
+                            monto=pago_dominio.monto,
+                            modalidad=pago_dominio.modalidad,
+                            estadia_id=estadia_orm.id,
+                        )
+                    )
                 # Confirmación atómica de cierre de estadía + registro de pago
                 session.commit()
 
