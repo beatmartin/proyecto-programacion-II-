@@ -71,7 +71,18 @@ La tarifa de cada modalidad es un atributo privado `__tarifa` de la clase base `
 
 El redondeo hacia arriba usa `divmod` entre `timedelta` (aritmética exacta, sin `float`), por lo que 24 h exactas nunca generan un segundo día por errores de redondeo.
 
-### 2.3 Reglas de suscripción
+### 2.3 Importe de contratación y cobro de una estadía cubierta
+
+La pauta pide representar que, en la modalidad mensual, son conceptos distintos el importe de contratación y el cobro de una estadía cubierta. En el diseño:
+
+- **Importe de contratación:** `Mensual.monto_suscripcion()` devuelve la tarifa de $45.000. Contratar la suscripción crea un `Pago` asociado a la `Suscripcion`.
+- **Cobro de la estadía cubierta:** `Mensual.calcular_monto()` devuelve $0. Al finalizar la estadía, ese cobro adicional de $0 queda registrado en la propia estadía (`monto_cobrado`) y aparece en el historial como *Cobro Estadía $0* (Figura 3). No se crea un segundo `Pago`, porque las estadías cubiertas no generan un nuevo ingreso monetario.
+
+Así, cada concepto vive en un lugar distinto (un pago para la contratación y un cobro de estadía para cada uso), y la recaudación mensual cuenta el pago una sola vez.
+
+`ModalidadCobro.desde_nombre()` convierte el texto guardado en la base de datos (`"minuto"`, `"diaria"`, `"mensual"`) en el objeto correspondiente. Es una fábrica que solo elige la clase: el cálculo del importe siempre lo resuelve cada subclase.
+
+### 2.4 Reglas de suscripción
 
 Una suscripción dura 30 días desde `fecha_inicio` y está vigente en el intervalo semiabierto `[inicio, término)`. Una estadía queda cubierta si su ingreso ocurre dentro de ese intervalo (`cubre_ingreso`), y `se_superpone_con` permite rechazar suscripciones superpuestas de una misma patente.
 
@@ -127,6 +138,8 @@ Después de cada operación se recargan todas las tablas y la barra inferior mue
 
 Los botones no contienen reglas de negocio: leen el formulario, llaman al servicio y muestran el resultado. `ui/entradas.py` valida los campos obligatorios y las fechas sin depender de Tkinter, lo que permite probarlo automáticamente. Todas las validaciones del sistema lanzan `ValueError` con un mensaje en español, y `ui/mensajes.py` lo muestra tal cual. Cualquier otro error se informa como inesperado, aclarando que la operación no se guardó. Cada acción está protegida con `try/except`, así que ningún dato incorrecto cierra la aplicación.
 
+<div class="page-break"></div>
+
 ## 6. Diagramas de clases UML
 
 ### 6.1 Dominio
@@ -140,6 +153,8 @@ Herencia de `ModalidadCobro` (clase abstracta) en `PorMinuto`, `Diaria` y `Mensu
 Modelos ORM con sus claves primarias y foráneas, las restricciones de integridad y los servicios que los persisten.
 
 ![Diagrama de persistencia y servicios](uml/uml_2_persistencia_servicios.png)
+
+<div class="page-break"></div>
 
 ### 6.3 Repositorios
 
