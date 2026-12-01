@@ -13,10 +13,6 @@ from processing.filtros import (
 _FECHA_MINIMA = normalizar_fecha("1970-01-01")
 
 
-# =============================================================================
-# FORMATEO DE VALORES
-# =============================================================================
-
 def formatear_fecha(valor):
     """'YYYY-MM-DD HH:MM' o '-' si no hay fecha."""
     fecha = normalizar_fecha(valor)
@@ -41,10 +37,6 @@ def _concepto_pago(pago):
         return "Estadía cubierta"
     return "Estadía"
 
-
-# =============================================================================
-# FILAS PARA TABLAS (map + lambda)
-# =============================================================================
 
 def formatear_filas_vehiculos(vehiculos):
     return list(
@@ -131,11 +123,6 @@ def formatear_filas_pagos(pagos):
             ordenados,
         )
     )
-
-
-# =============================================================================
-# RECAUDACIÓN (filter + reduce + lambda)
-# =============================================================================
 
 def sumar_montos(pagos):
     """Suma los montos de una colección de pagos con reduce."""
