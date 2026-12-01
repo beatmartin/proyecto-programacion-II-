@@ -74,6 +74,6 @@ Regla adicional, que no es un caso numerado: si la estadía empezó con la suscr
 - Las fechas son `datetime` sin zona horaria: se asume la hora local del equipo.
 - Las tarifas no se leen de un archivo ni de la base de datos: cada modalidad usa sus valores por defecto. El setter permite cambiarlas, pero solo en memoria y para esa instancia.
 - La capa ORM almacena los montos como `Float`, mientras el dominio los valida como enteros en pesos chilenos. Para los montos actuales no hay pérdida, pero no es la misma representación.
-- Cada salida cubierta por una suscripción registra un cobro de $0 asociado a la estadía. No es un segundo cobro monetario y la recaudación no lo cuenta, pero sí aparece en el historial de pagos.
+- Las estadías cubiertas por una suscripción se cierran con un cobro de $0, pero no generan un registro de pago: el único pago mensual es el de contratación.
 - Una suscripción no se renueva ni se cancela: al vencer, el vehículo vuelve a pagar por la modalidad que elija.
 - Cambiar la fecha de ingreso de una estadía ya cerrada no recalcula su monto.

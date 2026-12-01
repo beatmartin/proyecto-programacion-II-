@@ -139,7 +139,7 @@ Si un dato es incorrecto (patente vacía o inválida, fecha mal escrita, vehícu
 
 ## Documentación
 
-- `docs/uml_dominio.md`: diagrama de clases del dominio.
-- `docs/informe_seccion_dominio.md`: diseño orientado a objetos.
-- `docs/informe_seccion_funcional_ui.md`: programación funcional, interfaz, manejo de errores y casos de verificación 8 y 9.
+- **`docs/Informe_tecnico.pdf`**: informe técnico final. Su fuente es `docs/INFORME.md`.
+- `docs/uml/`: diagramas de clases UML en imagen (dominio, persistencia y servicios, repositorios, interfaz). Sus fuentes en Mermaid son `docs/uml_*.md`.
+- `docs/informe_seccion_*.md`: secciones detalladas de cada integrante (dominio, persistencia, programación funcional e interfaz).
 - `docs/evidencias/`: capturas de la aplicación en funcionamiento.

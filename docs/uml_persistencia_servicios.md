@@ -73,4 +73,7 @@ classDiagram
     SuscripcionService ..> PagoModel : flush + commit
     EstacionamientoService ..> EstadiaModel : persiste
     EstacionamientoService ..> PagoModel : commit atomico
+
+    note for EstadiaModel "Índice único parcial uq_estadia_activa: una sola estadía con fecha_salida NULL por vehículo."
+    note for PagoModel "CHECK ck_pago_origen: cada pago pertenece a una estadía o a una suscripción, nunca a ambas ni a ninguna."
 ```
