@@ -67,7 +67,7 @@ Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre 
 | --- | --- | --- | --- |
 | Suscripción de $45.000 y tres estadías cubiertas (cada salida cobra $0) | Mensual = $45.000 con 1 pago; total = $45.000 | Mensual = $45.000, 1 pago; total = $45.000 | `test_estadias_cubiertas_no_suman_ni_cuentan` |
 | Un pago de cada modalidad (minuto $60, diaria $12.000, mensual $45.000) más una estadía cubierta | Total = $57.060 con 3 pagos | Total = $57.060, 3 pagos | `test_total_es_la_suma_de_las_tres_modalidades` |
-| Datos del `seed.py` (2 suscripciones y 2 estadías cubiertas) en la interfaz | Mensual = 2 pagos, $90.000 | Mensual = 2 pagos, $90.000 (71,1%) | `evidencias/10_reportes_final.png` |
+| Datos del `seed.py` (2 suscripciones y 2 estadías cubiertas) en la interfaz | Mensual = 2 pagos, $90.000 | Mensual = 2 pagos, $90.000 (71,0%) | `evidencias/10_reportes_final.png` |
 
 ### Caso 9: los datos incorrectos producen mensajes comprensibles y no interrumpen la aplicación
 
@@ -76,7 +76,7 @@ Pruebas automáticas: `tests/test_casos_8_9.py`, que usa servicios reales sobre 
 | Patente vacía | "El campo 'Patente' es obligatorio." | `evidencias/05_error_patente_vacia.png` |
 | Patente con formato inválido (`XX`) | "Patente invalida. Use formato ABCD12 o AB1234." | `test_patente_vacia_o_invalida` |
 | Ingreso de un vehículo que ya está dentro | "El vehículo EF1635 ya registra una estadía activa dentro del recinto." | `evidencias/06_error_ingreso_duplicado.png` |
-| Fecha escrita en otro formato (`ayer a las 5`) | "Fecha/Hora Salida: 'ayer a las 5' no es válida. Use YYYY-MM-DD HH:MM o YYYY-MM-DD HH:MM:SS." | `evidencias/07_error_fecha_invalida.png` |
+| Fecha escrita en otro formato (`AYER a las 4`) | "Fecha/Hora Salida: 'AYER a las 4' no es válida. Use YYYY-MM-DD HH:MM o YYYY-MM-DD HH:MM:SS." | `evidencias/07_error_fecha_invalida.png` |
 | Rango de fechas invertido en el historial | "La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'." | `test_rango_invertido` |
 | Patente ya registrada | "Ya existe un vehículo registrado con la patente ABCD14." | `test_patente_duplicada` |
 | Salida anterior al ingreso | "La fecha de salida no puede ser anterior a la de ingreso." (la estadía sigue activa y no se crea pago) | `test_salida_anterior_al_ingreso` |
